@@ -39,7 +39,7 @@ public final class DeviceWritePolicy {
      * The write-aspect gate runs before the plan's live permit is consulted.
      */
     public static void validateX7Registration(ProtocolProfile profile,UUID service,UUID characteristic,byte[] payload,X7Registration registration) {
-        if(profile!=ProtocolProfile.X7_WLP || !ALIAS.equals(service) || !WLP_TX.equals(characteristic) || registration==null) reject();
+        if((profile!=ProtocolProfile.X7_WLP && profile!=ProtocolProfile.X7_SECURE_WLP) || !ALIAS.equals(service) || !WLP_TX.equals(characteristic) || registration==null) reject();
         requireWriteAspect(registration.identity(),WriteAspectIndex.Aspect.REGISTRATION,registration.override());
         if(!registration.allows(payload)) reject();
     }

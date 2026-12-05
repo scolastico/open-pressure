@@ -14,7 +14,8 @@ public class RegistrationWritePolicyTest {
         registration.authorize(); byte[] first=registration.command();
         assertThrows(IllegalArgumentException.class,() -> DeviceWritePolicy.validateCharacteristic(ProtocolProfile.X7_WLP,service,tx,first));
         DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_WLP,service,tx,first,registration);
-        assertThrows(IllegalArgumentException.class,() -> DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_SECURE_WLP,service,tx,first,registration));
+        // The registration frames also pass on the encrypted transport, whose caller encrypts afterwards.
+        DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_SECURE_WLP,service,tx,first,registration);
         assertThrows(IllegalArgumentException.class,() -> DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_WLP,tx,service,first,registration));
         byte[] modified=first.clone(); modified[6]^=1;
         assertThrows(IllegalArgumentException.class,() -> DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_WLP,service,tx,modified,registration));

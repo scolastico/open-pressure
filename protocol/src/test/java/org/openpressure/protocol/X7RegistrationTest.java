@@ -134,7 +134,7 @@ public final class X7RegistrationTest {
     }
 
     private static void invalidInputNeverCreatesARegistration() {
-        for(String model:new String[]{null,"","HEM-7380T1","hem-7380t1-ebk","HEM-7155T","X7","X7 Smart AFib other","HEM-7196T1","HEM-7196T1-FL","M4 Connect AFib","X4 Connect AFib"}) {
+        for(String model:new String[]{null,"","HEM-7380T1","hem-7380t1-ebk","HEM-7155T","X7","X7 Smart AFib other","HEM-7196T1","HEM-7196T1-FL"}) {
             rejects(() -> new X7Registration(model,hex(PREIMAGE),1,NOW));
             rejects(() -> new X7Registration(model,hex(PREIMAGE),1,NOW,true));
         }
@@ -171,26 +171,40 @@ public final class X7RegistrationTest {
         DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_WLP,service,tx,forcedFirst,forced);
         checks++;
         rejects(() -> DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_WLP,service,tx,hex(SETTINGS),forced));
-        rejects(() -> DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_SECURE_WLP,service,tx,forcedFirst,forced));
+        DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_SECURE_WLP,service,tx,forcedFirst,forced);
+        checks++;
         X7Registration eoslForced=new X7Registration(MODEL,hex(PREIMAGE),1,NOW,true);
         eoslForced.authorize();
         DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_WLP,service,tx,eoslForced.command(),eoslForced);
         checks++;
-        // HEM-7196T1: Omron's configuration has the same settings write layout; untested, so only under the override.
+        // HEM-7196T1: Omron's configuration has the same settings write layout. The FLEO registration staging writes are
+        // confirmed on hardware, so they pass without the developer override on both transports; the FLE identity is
+        // confirmed only on the plain transport's gate through the developer override.
         // The synthetic preimage's user 1 pointer (99) only fits the 100-slot map; 48 fits both.
         byte[] sixty=hex(PREIMAGE); sixty[0]=48;
+        X7Registration firmwareNamed=new X7Registration("X4 Connect AFib",sixty,1,NOW);
+        check("HEM-7196T1-FLEO".equals(firmwareNamed.identity()) && !firmwareNamed.override(),"the FLEO firmware name binds its identity without override");
         for(String name:new String[]{"HEM-7196T1-FLE","HEM-7196T1-FLEO\u0000"}) {
+            boolean confirmed=name.startsWith("HEM-7196T1-FLEO");
             X7Registration plain=new X7Registration(name,sixty,1,NOW);
             check(plain.identity().startsWith("HEM-7196T1-FLE") && Arrays.equals(new X7Registration(MODEL,sixty,1,NOW).updated(),plain.updated()),"7196T1 plans the X7 bytes: "+name);
             plain.authorize(); byte[] plainFirst=plain.command();
-            rejects(() -> DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_WLP,service,tx,plainFirst,plain));
-            check(plain.allows(plainFirst),"untested 7196T1 registration rejected before the permit: "+name);
+            if(confirmed) {
+                DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_WLP,service,tx,plainFirst,plain);
+                DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_SECURE_WLP,service,tx,plainFirst,plain);
+                checks++;
+                check(plain.allows(plainFirst),"confirmed FLEO registration permits its frame on both transports");
+            } else {
+                rejects(() -> DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_WLP,service,tx,plainFirst,plain));
+                rejects(() -> DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_SECURE_WLP,service,tx,plainFirst,plain));
+                check(plain.allows(plainFirst),"untested FLE registration rejected before the permit: "+name);
+            }
             X7Registration override=new X7Registration(name,sixty,2,NOW,true);
             rejects(() -> new X7Registration(name,hex(PREIMAGE),1,NOW,true));
             override.authorize(); byte[] overrideFirst=override.command();
             DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_WLP,service,tx,overrideFirst,override);
+            DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_SECURE_WLP,service,tx,overrideFirst,override);
             checks++;
-            rejects(() -> DeviceWritePolicy.validateX7Registration(ProtocolProfile.X7_SECURE_WLP,service,tx,overrideFirst,override));
         }
         // A 60-slot identity refuses a pointer that only the 100-slot map allows.
         byte[] sixtyOne=hex(PREIMAGE); sixtyOne[0]=61;

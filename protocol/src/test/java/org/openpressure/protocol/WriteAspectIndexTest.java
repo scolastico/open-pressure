@@ -27,7 +27,7 @@ public final class WriteAspectIndexTest {
         for(Aspect aspect:Aspect.values()) {
             int confirmed=0;
             for(String id:WriteAspectIndex.knownIdentities()) if(WriteAspectIndex.lookup(id,aspect).status==Status.CONFIRMED) confirmed++;
-            check(confirmed==(aspect==Aspect.UNSENT_COUNTERS?0:1),"exactly one confirmed entry for "+aspect);
+            check(confirmed==(aspect==Aspect.UNSENT_COUNTERS?0:aspect==Aspect.REGISTRATION?2:1),"confirmed entries for "+aspect+" (registration: EOSL and HEM-7196T1-FLEO)");
         }
         check(WriteAspectIndex.lookup("HEM-7322T",Aspect.CLOCK_BLOCK).status==Status.BLOCKED && WriteAspectIndex.lookup("HEM-7377T1",Aspect.CLOCK_BLOCK).status==Status.BLOCKED,"no clock-block evidence");
         check(WriteAspectIndex.lookup("HEM-7156T-AAP",Aspect.CLOCK_BLOCK).status==Status.BLOCKED && WriteAspectIndex.lookup(null,Aspect.CLOCK_BLOCK).status==Status.BLOCKED,"unknown identities are blocked");
@@ -54,10 +54,10 @@ public final class WriteAspectIndexTest {
         check(eosl.status==Status.CONFIRMED && eosl.evidence.equals("tested registration including its clock on the maintainer's cuff; see docs/hardware-validation.md"),"EOSL registration confirmed with evidence");
         WriteAspectIndex.Entry ebk=WriteAspectIndex.lookup("HEM-7380T1-EBK",Aspect.REGISTRATION);
         check(ebk.status==Status.UNTESTED && ebk.evidence.equals("identical EOSL/EBK configuration except model_id, no run yet; see docs/hardware-validation.md"),"EBK registration untested with evidence");
-        for(String id:new String[]{"HEM-7196T1-FLE","HEM-7196T1-FLEO"}) {
-            WriteAspectIndex.Entry entry=WriteAspectIndex.lookup(id,Aspect.REGISTRATION);
-            check(entry.status==Status.UNTESTED && entry.evidence.contains("HEM-7380T1-EOSL settings write layout") && entry.evidence.contains("no run yet; see docs/hardware-validation.md"),"7196T1 registration untested with evidence: "+id);
-        }
+        WriteAspectIndex.Entry fleo=WriteAspectIndex.lookup("HEM-7196T1-FLEO",Aspect.REGISTRATION);
+        check(fleo.status==Status.CONFIRMED && fleo.evidence.contains("acknowledged registration staging writes") && fleo.evidence.contains("docs/hardware-validation.md"),"FLEO registration confirmed with evidence");
+        WriteAspectIndex.Entry fle=WriteAspectIndex.lookup("HEM-7196T1-FLE",Aspect.REGISTRATION);
+        check(fle.status==Status.UNTESTED && fle.evidence.contains("HEM-7380T1-EOSL settings write layout") && fle.evidence.contains("no run yet; see docs/hardware-validation.md"),"FLE registration stays untested: identical layout, no run on that identity");
         for(String id:WriteAspectIndex.knownIdentities()) {
             if(id.startsWith("HEM-7380T1-") || id.startsWith("HEM-7196T1-")) continue;
             WriteAspectIndex.Entry entry=WriteAspectIndex.lookup(id,Aspect.REGISTRATION);
@@ -105,7 +105,8 @@ public final class WriteAspectIndexTest {
         check("HEM-7380T1".equals(WriteAspectIndex.resolve("HEM-7380T1")) && "BP5360".equals(WriteAspectIndex.resolve("BP5360")),"unknown input unchanged");
         for(String id:WriteAspectIndex.knownIdentities()) check(id.equals(WriteAspectIndex.resolve(id)),"listed identity resolves to itself: "+id);
         check("HEM-7196T1-FLEO".equals(WriteAspectIndex.resolve("HEM-7196T1-FLEO\u0000")),"7196T1 identities pass through");
-        for(String hint:new String[]{"HEM-7196T1","HEM-7196T1-FL","hem-7196t1-fle","M4 Connect","M4 Connect AFib","X4 Connect AFib","X4 Connect AFib 2"}) {
+        check("HEM-7196T1-FLEO".equals(WriteAspectIndex.resolve("X4 Connect AFib")) && "HEM-7196T1-FLE".equals(WriteAspectIndex.resolve("M4 Connect AFib")),"7196T1 firmware names resolve to their identities");
+        for(String hint:new String[]{"HEM-7196T1","HEM-7196T1-FL","hem-7196t1-fle","M4 Connect","X4 Connect AFib 2"}) {
             check(hint.equals(WriteAspectIndex.resolve(hint)),"unknown 7196T1 spelling unchanged: "+hint);
             for(Aspect aspect:Aspect.values()) check(WriteAspectIndex.lookup(WriteAspectIndex.resolve(hint),aspect).status==Status.BLOCKED,"unknown 7196T1 spelling blocked: "+hint);
         }

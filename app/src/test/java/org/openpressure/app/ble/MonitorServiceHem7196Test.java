@@ -100,13 +100,13 @@ public class MonitorServiceHem7196Test {
         assertTrue(monitor.detail,monitor.detail.contains("not enabled"));
         assertTrue(peer.writes.isEmpty()); assertTrue(peer.descriptorWrites.isEmpty());
     }
-    @Test public void catalogNamesAreNotDeviceInformationIdentities() throws Exception {
-        for(String name:new String[]{"M4 Connect AFib","X4 Connect AFib"}) {
-            peer.connect(name,ENCRYPTED_FLE);
-            assertEquals(name,"Action failed",monitor.status);
-            assertTrue(monitor.detail,monitor.detail.contains("not enabled"));
-        }
-        assertTrue(peer.writes.isEmpty()); assertTrue(peer.descriptorWrites.isEmpty());
+    @Test public void fleoFirmwareNameIsAnIdentity() throws Exception {
+        // The HEM-7196T1 firmware reports its catalog marketing name in place of the model number
+        // (an HEM-7196T1-FLEO reports "X4 Connect AFib"; observed on hardware 2026-12-05).
+        connectEncrypted("X4 Connect AFib",X7TestPeer.hex("08000000e10001000000"));
+    }
+    @Test public void fleFirmwareNameIsAnIdentity() throws Exception {
+        connectEncrypted("M4 Connect AFib",ENCRYPTED_FLE);
     }
     @Test public void contradictingAdvertisementIsRefusedBeforeAnyWrite() throws Exception {
         // Device Information says HEM-7196T1, the encrypted advertisement names the X7 (EOSL) catalog model.
@@ -294,15 +294,33 @@ public class MonitorServiceHem7196Test {
         assertEquals(0x80,frames.get(1)[4]&255);
         assertTrue(peer.report.toJson().replace(" ","").contains("\"aspect\":\"registration\",\"outcome\":\"acknowledged\",\"override\":true"));
     }
-    @Test public void encryptedPairNeverRegistersEvenWithTheOverride() throws Exception {
-        DeveloperOptions.setUnlocked(monitor,true);
-        DeveloperOptions.setAllowUntested(monitor,Aspect.REGISTRATION,true);
+    @Test public void encryptedPairOfTheFleStaysReadOnlyWithoutTheOverride() throws Exception {
         peer.pair("HEM-7196T1-FLE",ENCRYPTED_FLE);
         assertEquals(ProtocolProfile.X7_SECURE_WLP,monitor.profile);
         assertEquals("X7 authenticated for reads",monitor.status);
         assertEquals(Arrays.asList("7001","7005","7006","2001"),peer.systemOpcodes().subList(1,5));
         assertEquals(0,peer.addressedWrites().size());
         assertFalse(monitor.registrationPending);
+    }
+    @Test public void encryptedPairOfTheFleRegistersUnderTheOverride() throws Exception {
+        // The HEM-7196T1 firmware discards the application key without the registration staging
+        // writes, so an encrypted Pair of the untested FLE registers under the developer option.
+        DeveloperOptions.setUnlocked(monitor,true);
+        DeveloperOptions.setAllowUntested(monitor,Aspect.REGISTRATION,true);
+        peer.pair("HEM-7196T1-FLE",ENCRYPTED_FLE);
+        assertEquals(ProtocolProfile.X7_SECURE_WLP,monitor.profile);
+        assertEquals(Arrays.asList("7001","7005","7006","2001"),peer.systemOpcodes().subList(1,5));
+        assertEquals("Choose your X7 user",monitor.status);
+        assertTrue(monitor.registrationPending);
+        assertEquals("nothing is written before the user confirms",0,peer.addressedWrites().size());
+    }
+    @Test public void encryptedPairOfTheConfirmedFleoRegistersWithoutAnySwitch() throws Exception {
+        peer.pair("HEM-7196T1-FLEO",X7TestPeer.hex("08000000e10001000000"));
+        assertEquals(ProtocolProfile.X7_SECURE_WLP,monitor.profile);
+        assertEquals("Choose your X7 user",monitor.status);
+        assertTrue(monitor.registrationPending);
+        assertFalse("a confirmed identity never relies on the override",monitor.registrationOverride);
+        assertEquals("nothing is written before the user confirms",0,peer.addressedWrites().size());
     }
     @Test public void clockSyncNeedsTheUntestedOverride() throws Exception {
         DeveloperOptions.setUnlocked(monitor,true);

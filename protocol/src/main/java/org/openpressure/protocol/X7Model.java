@@ -63,9 +63,11 @@ public final class X7Model {
     }
 
     /**
-     * Exact Device Information identity, NULs and surrounding whitespace removed. Model numbers match exactly; the
-     * marketing name "X7 Smart AFib", which the tested EOSL firmware reports, matches ignoring case. Other catalog
-     * marketing names are display names only: no firmware is known to report them, and names can cover other
+     * Exact Device Information identity, NULs and surrounding whitespace removed. Model numbers match exactly; a
+     * firmware marketing name matches ignoring case: "X7 Smart AFib", which the tested EOSL firmware reports, and
+     * "X4 Connect AFib" / "M4 Connect AFib", which the HEM-7196T1-FLEO / -FLE firmware reports in place of its model
+     * number (observed on hardware: an HEM-7196T1-FLEO reports "X4 Connect AFib" on 180A/2A24). Other catalog
+     * marketing names remain display names only: names can cover other
      * generations. Anything else, including a bare "HEM-7196T1",
      * returns null.
      */
@@ -75,6 +77,9 @@ public final class X7Model {
         for(X7Model candidate:MODELS) if(candidate.identity.equals(model)) return candidate;
         // "X7 Smart AFib" is what the EOSL firmware reports; EBK shares the map but has no distinct name.
         if(model.equalsIgnoreCase("X7 Smart AFib")) return HEM_7380T1_EOSL;
+        // The HEM-7196T1 firmware likewise reports its marketing name instead of the model number.
+        if(model.equalsIgnoreCase("X4 Connect AFib")) return HEM_7196T1_FLEO;
+        if(model.equalsIgnoreCase("M4 Connect AFib")) return HEM_7196T1_FLE;
         return null;
     }
 
