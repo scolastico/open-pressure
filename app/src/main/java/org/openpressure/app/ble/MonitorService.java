@@ -1263,19 +1263,31 @@ public final class MonitorService extends Service {
         ready=true; canHistory=true; canDump=!x7Model.restrictedReads; canTime=false; hasUserControl=false;
         if(user>x7Model.userCount) user=1;
         String refusedRegistration=null;
-        if(pairingRequested && profile==ProtocolProfile.X7_WLP) {
+        if(pairingRequested) {
             // The write-aspect index decides: confirmed, or untested with the developer override read now.
             String identity=WriteAspectIndex.resolve(verifiedModel);
             boolean override=registrationOverride(identity);
-            if(registrationPermitted(identity,override)) {
-                registrationIdentity=identity; registrationOverride=override;
-                ready=false; canHistory=false; canDump=false; registrationReading=true;
-                if(negotiatedMtu<35) { fail("X7 registration requires an ATT MTU of at least 35. No EEPROM commands were sent. Connect remains available for read-only access."); return; }
-                beginWlpRead(x7Model.settingsStart,X7MemoryIndex.SETTINGS_BYTES);
-                return;
+            boolean permitted=registrationPermitted(identity,override);
+            // Plain Pair registers every permitted X7 identity. The encrypted route registers only the encrypted-only
+            // HEM-7196T1 identities: their firmware does not retain the application pairing key without the
+            // registration staging writes (observed on HEM-7196T1-FLEO hardware), so a later Connect could never
+            // resume. A developer-forced encrypted Pair of a plain-mode X7 still never writes, and a refused
+            // encrypted registration leaves the ordinary authenticated session untouched.
+            boolean encryptedRegistration=profile==ProtocolProfile.X7_SECURE_WLP && permitted
+                    && (x7Model==X7Model.HEM_7196T1_FLE || x7Model==X7Model.HEM_7196T1_FLEO);
+            if(profile==ProtocolProfile.X7_WLP || encryptedRegistration) {
+                if(permitted) {
+                    registrationIdentity=identity; registrationOverride=override;
+                    ready=false; canHistory=false; canDump=false; registrationReading=true;
+                    // The encrypted transport frames the registration writes (13 bytes overhead), so its MTU floor is higher.
+                    int requiredMtu=profile==ProtocolProfile.X7_SECURE_WLP?48:35;
+                    if(negotiatedMtu<requiredMtu) { fail("X7 registration requires an ATT MTU of at least "+requiredMtu+". No EEPROM commands were sent. Connect remains available for read-only access."); return; }
+                    beginWlpRead(x7Model.settingsStart,X7MemoryIndex.SETTINGS_BYTES);
+                    return;
+                }
+                refusedRegistration=identity;
+                store.packet(address,"registration",new byte[0],"Profile registration not enabled for "+identity+" · read-only session");
             }
-            refusedRegistration=identity;
-            store.packet(address,"registration",new byte[0],"Profile registration not enabled for "+identity+" · read-only session");
         }
         rememberMonitor(verifiedModel);
         if(!automaticConnection) importUsers=store.importUsers(address);
@@ -1449,7 +1461,7 @@ public final class MonitorService extends Service {
     }
     public void registerX7User(int bank) {
         if(!registrationPending || registrationBackupGeneration!=generation || registrationBackup==null || !registrationBackup.isFile() ||
-                registrationSettings==null || profile!=ProtocolProfile.X7_WLP || !x7ReadReady()) return;
+                registrationSettings==null || !profile.isX7() || !x7ReadReady()) return;
         registrationAttempted=true; registrationRecorded=false;
         // The override read now is what the plan and report carry, including a withdrawn one; a confirmed identity needs none.
         String identity=WriteAspectIndex.resolve(verifiedModel);

@@ -39,6 +39,8 @@ public final class WriteAspectIndex {
         "Omron's HEM-7196T1 configuration matches HEM-7380T1-EOSL apart from model_id, slots per user and the user 2 bank (same block 3 at 0x80), no run yet; see docs/hardware-validation.md");
     private static final Entry REGISTRATION_UNTESTED_X7_7196=new Entry(Status.UNTESTED,
         "Omron's HEM-7196T1 configuration has the HEM-7380T1-EOSL settings write layout (0x54 prefix, block 3 at 0x80), no run yet; see docs/hardware-validation.md");
+    private static final Entry REGISTRATION_CONFIRMED_X7_FLEO=new Entry(Status.CONFIRMED,
+        "confirmed 2026-12-05: acknowledged registration staging writes (0x54 prefix, block 3 at 0x80 with the user bit and clock) on X4 Connect AFib (HEM-7196T1-FLEO) hardware over the encrypted route, settings readback verified and the monitor retained the pairing key across power cycles; see docs/hardware-validation.md");
     private static final Entry NO_REGISTRATION=new Entry(Status.BLOCKED,"no registration workflow for this identity");
     private static final Map<String,Map<Aspect,Entry>> TABLE;
     private static final List<String> IDENTITIES;
@@ -50,7 +52,8 @@ public final class WriteAspectIndex {
             put(table,id,CLOCK_UNTESTED,NO_REGISTRATION);
         put(table,"HEM-7380T1-EBK",CLOCK_UNTESTED,REGISTRATION_UNTESTED_X7_EBK);
         put(table,"HEM-7380T1-EOSL",CLOCK_CONFIRMED_X7_EOSL,REGISTRATION_CONFIRMED_X7_EOSL);
-        for(String id:new String[]{"HEM-7196T1-FLE","HEM-7196T1-FLEO"}) put(table,id,CLOCK_UNTESTED_X7_7196,REGISTRATION_UNTESTED_X7_7196);
+        put(table,"HEM-7196T1-FLE",CLOCK_UNTESTED_X7_7196,REGISTRATION_UNTESTED_X7_7196);
+        put(table,"HEM-7196T1-FLEO",CLOCK_UNTESTED_X7_7196,REGISTRATION_CONFIRMED_X7_FLEO);
         for(String id:new String[]{"HEM-7322T","HEM-7377T1"}) put(table,id,CLOCK_NO_EVIDENCE,NO_REGISTRATION);
         TABLE=Collections.unmodifiableMap(table);
         List<String> ids=new ArrayList<>(table.keySet());
@@ -74,7 +77,8 @@ public final class WriteAspectIndex {
      * removed; Device Information names resolve through {@link VendorMemoryModel#identify} to
      * the table id; X7-family identities resolve through {@link X7Model#identify}, so "X7 Smart AFib"
      * (any case, the firmware name of HEM-7380T1-EOSL, matching {@link DeviceReport#verifiedModel})
-     * maps to its exact identity; HEM-7196T1-FLE and -FLEO pass through only as exact model numbers. Anything else, including a bare "HEM-7380T1" or "HEM-7196T1", is
+     * and "X4 Connect AFib" / "M4 Connect AFib" (the firmware names of HEM-7196T1-FLEO / -FLE)
+     * map to their exact identities; HEM-7196T1-FLE and -FLEO also pass through as exact model numbers. Anything else, including a bare "HEM-7380T1" or "HEM-7196T1", is
      * returned unchanged (null stays null) so {@link #lookup} blocks it.
      */
     public static String resolve(String verifiedModel) {
